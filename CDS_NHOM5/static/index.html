@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Virtual Try-On Fashion</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(270deg, #a7f3d0, #fef9c3, #f0abfc, #bae6fd);
+      background-size: 800% 800%;
+      animation: gradientBG 15s ease infinite;
+    }
+    @keyframes gradientBG {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    h1 {
+      font-size: 3rem;
+      font-weight: 700;
+      background: linear-gradient(to right, #0d9488, #7e22ce);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .card-custom {
+      border-radius: 20px;
+      background: #ffffffcc;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+    }
+    .upload-box {
+      border: 2px dashed #bbb;
+      padding: 30px;
+      border-radius: 15px;
+      cursor: pointer;
+    }
+    .upload-box:hover {
+      border-color: #7e22ce;
+      background: #f3e8ff;
+    }
+    input[type="file"] { display: none; }
+    img.preview {
+      max-width: 100%;
+      margin-top: 15px;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+      opacity: 0;
+      transition: opacity 1s ease-in-out;
+    }
+    img.preview.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="container py-5">
+    <div class="text-center mb-5">
+      <h1>Virtual Try-On Fashion</h1>
+      <p class="lead">Tải ảnh cá nhân và quần áo để thử ngay trên nền tảng web</p>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-6">
+        <div class="card card-custom p-4 text-center">
+          <h5 class="text-success mb-3">👤 Ảnh Người</h5>
+          <label class="upload-box w-100">
+            <span class="btn btn-outline-primary">📤 Chọn ảnh</span>
+            <input type="file" accept="image/*" id="uploadPerson">
+          </label>
+          <img id="personPreview" class="preview" alt="">
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card card-custom p-4 text-center">
+          <h5 class="text-purple mb-3" style="color:#7e22ce;">👕 Ảnh Quần Áo</h5>
+          <label class="upload-box w-100">
+            <span class="btn btn-outline-success">📤 Chọn ảnh</span>
+            <input type="file" accept="image/*" id="uploadCloth">
+          </label>
+          <img id="clothPreview" class="preview" alt="">
+        </div>
+      </div>
+    </div>
+
+    <div class="card card-custom p-5 mt-5 text-center">
+      <h4 class="fw-bold mb-4" style="color:#0d9488;">✨ Kết Quả Thử Đồ</h4>
+      <div id="previewArea">
+        <p class="text-muted">Hãy tải cả ảnh người và quần áo để xem thử.</p>
+      </div>
+      <button id="tryOnBtn" class="btn btn-primary btn-lg mt-4">🚀 Thử Ngay</button>
+    </div>
+  </div>
+
+<script>
+  const uploadPerson = document.getElementById('uploadPerson');
+  const uploadCloth = document.getElementById('uploadCloth');
+  const personPreview = document.getElementById('personPreview');
+  const clothPreview = document.getElementById('clothPreview');
+  const previewArea = document.getElementById('previewArea');
+  const tryOnBtn = document.getElementById('tryOnBtn');
+
+  let personFile = null;
+  let clothFile = null;
+
+  // Khi chọn ảnh người
+  uploadPerson.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (file) {
+      personFile = file;
+      const reader = new FileReader();
+      reader.onload = () => { personPreview.src = reader.result; personPreview.classList.add("show"); };
+      reader.readAsDataURL(file);
+    }
+  });
+
+  // Khi chọn ảnh quần áo
+  uploadCloth.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (file) {
+      clothFile = file;
+      const reader = new FileReader();
+      reader.onload = () => { clothPreview.src = reader.result; clothPreview.classList.add("show"); };
+      reader.readAsDataURL(file);
+    }
+  });
+
+  // Xử lý khi bấm nút thử ngay
+  tryOnBtn.addEventListener("click", async () => {
+    if (!personFile || !clothFile) {
+      alert("Hãy chọn đủ ảnh người và quần áo!");
+      return;
+    }
+
+    // Hiện loading UI
+    previewArea.innerHTML = `
+      <div class="text-center">
+        <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;"></div>
+        <p class="mt-3 fw-bold">⏳ Đang tạo ảnh, vui lòng chờ...</p>
+        <div class="progress mt-2" style="height: 20px;">
+          <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" 
+               role="progressbar" style="width: 0%">0%</div>
+        </div>
+      </div>
+    `;
+
+    // Giả lập tiến độ % load (chậm hơn)
+    let progress = 0;
+    const interval = setInterval(() => {
+      const bar = document.getElementById("progressBar");
+      if (!bar) return;
+      if (progress < 90) {
+        progress += Math.floor(Math.random() * 3) + 1; // +1 → +3 %
+        if (progress > 90) progress = 90;
+        bar.style.width = progress + "%";
+        bar.innerText = progress + "%";
+      }
+    }, 500);
+
+    // Gửi request lên backend
+    const formData = new FormData();
+    formData.append("person", personFile);
+    formData.append("cloth", clothFile);
+
+try {
+  const res = await fetch("/upload", { method: "POST", body: formData });
+  const data = await res.json();
+
+  clearInterval(interval);
+  const bar = document.getElementById("progressBar");
+  if (bar) {
+    bar.style.width = "100%";
+    bar.innerText = "100%";
+  }
+
+  // Hiển thị ảnh kết quả luôn trong previewArea
+  previewArea.innerHTML = `
+    <div class="text-center">
+      <img src="${data.result}" class="preview show">
+      <p class="mt-3 text-success fw-bold">✅ Ảnh thử đồ mới nhất</p>
+    </div>
+  `;
+
+// Tạo overlay chúc mừng
+const overlay = document.createElement("div");
+overlay.style.position = "fixed";
+overlay.style.top = "0";
+overlay.style.left = "0";
+overlay.style.width = "100%";
+overlay.style.height = "100%";
+overlay.style.background = "rgba(0,0,0,0.7)";
+overlay.style.display = "flex";
+overlay.style.justifyContent = "center";
+overlay.style.alignItems = "center";
+overlay.style.zIndex = "2000";
+
+overlay.innerHTML = `
+  <div class="card text-center p-5 animate-popup" 
+       style="max-width: 800px; width: 90%; border-radius: 25px; box-shadow: 0 15px 50px rgba(0,0,0,0.5); background: #fff;">
+    <h1 class="fw-bold mb-3 gradient-text">🎉 Chúc mừng! 🎉</h1>
+    <p class="fw-bold text-success fs-4 mb-4">Bạn đã tạo ảnh thành công</p>
+    <button id="closePopupBtn" class="btn btn-primary btn-lg px-5">Đóng</button>
+  </div>
+`;
+
+// CSS hiệu ứng + gradient
+const style = document.createElement("style");
+style.innerHTML = `
+  .gradient-text {
+    background: linear-gradient(90deg, #0d9488, #7e22ce, #f59e0b);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shine 3s linear infinite;
+  }
+  @keyframes shine {
+    from { background-position: 0% 50%; }
+    to { background-position: 200% 50%; }
+  }
+  .animate-popup {
+    animation: bounceIn 0.8s ease;
+  }
+  @keyframes bounceIn {
+    0% { transform: scale(0.5); opacity: 0; }
+    60% { transform: scale(1.1); opacity: 1; }
+    80% { transform: scale(0.9); }
+    100% { transform: scale(1); }
+  }
+`;
+document.head.appendChild(style);
+
+document.body.appendChild(overlay);
+
+// Khi ấn "Đóng" → tắt popup
+document.getElementById("closePopupBtn").addEventListener("click", () => {
+  overlay.remove();
+});
+
+} catch (error) {
+  clearInterval(interval);
+  previewArea.innerHTML = `<p class="text-danger fw-bold">❌ Lỗi khi tạo ảnh!</p>`;
+}
+
+  });
+</script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
